@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>EMS Supply Chain Simulation Trainer (Online Team Play)</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true"></div>
+      <div class="brand-text">
+        <div class="title">EMS Supply Chain Simulation Trainer</div>
+        <div class="subtitle">Online multi-user • 3 levels • OTIF + DIO + Bullwhip • L3 timer + cost</div>
+      </div>
+    </div>
+
+    <div class="header-actions">
+      <div class="pill">
+        <span class="pill-label">Level</span>
+        <div class="segmented" role="tablist" aria-label="Game Level">
+          <button class="seg-btn active" data-level="l1" role="tab">Level 1</button>
+          <button class="seg-btn" data-level="l2" role="tab">Level 2</button>
+          <button class="seg-btn" data-level="l3" role="tab">Level 3</button>
+        </div>
+      </div>
+
+      <div class="pill">
+        <span class="pill-label">Mode</span>
+        <div class="segmented" role="tablist" aria-label="Play Mode">
+          <button class="seg-btn active" data-mode="individual" role="tab">Individual</button>
+          <button class="seg-btn" data-mode="team" role="tab">Team</button>
+        </div>
+      </div>
+
+      <div class="timer-box" id="timerBox" title="Level 3 timed challenge">
+        <div class="timer-label">Timer</div>
+        <div class="timer-value" id="timerValue">—</div>
+      </div>
+
+      <button class="btn primary" id="btnStart" disabled>Start Session</button>
+      <button class="btn" id="btnRun" disabled>Run / Submit</button>
+      <button class="btn" id="btnReset" disabled>Reset</button>
+    </div>
+  </header>
+
+  <main class="app">
+    <aside class="sidebar" id="sidebar">
+      <div class="card">
+        <div class="card-title">Online Room</div>
+
+        <div class="grid-2">
+          <label class="field">
+            <span>Your Name</span>
+            <input id="playerName" type="text" placeholder="e.g., Rajendra" />
+          </label>
+          <label class="field">
+            <span>Role</span>
+            <select id="myRole" disabled>
+              <option value="planning">Planning</option>
+              <option value="customer">Customer</option>
+              <option value="mdm">MDM</option>
+              <option value="procurement">Procurement</option>
+              <option value="logistics">Logistics</option>
+              <option value="factory">Factory</option>
+              <option value="observer">Observer</option>
+              <option value="host">Host/Trainer</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="grid-2">
+          <label class="field">
+            <span>Room Code</span>
+            <input id="roomCode" type="text" placeholder="e.g., FLEXS1" maxlength="8" />
+          </label>
+          <label class="field">
+            <span>Server URL</span>
+            <input id="serverUrl" type="text" placeholder="ws://localhost:8080" value="ws://localhost:8080" />
+          </label>
+        </div>
+
+        <div class="row">
+          <button class="btn primary" id="btnCreateRoom">Create Room (Host)</button>
+          <button class="btn" id="btnJoinRoom">Join Room</button>
+          <button class="btn" id="btnLeaveRoom" disabled>Leave</button>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="card-title">Room Status</div>
+        <div class="brief" id="roomStatus">Not connected.</div>
+
+        <div class="divider"></div>
+
+        <div class="card-title">Participants</div>
+        <div class="participants" id="participants"></div>
+
+        <div class="divider"></div>
+
+        <div class="card-title">Trainer Controls (Host)</div>
+
+        <label class="field">
+          <span>Scenario</span>
+          <select id="scenarioSelect" disabled></select>
+        </label>
+
+        <div class="grid-2">
+          <label class="field">
+            <span>Horizon (weeks)</span>
+            <input id="horizonWeeks" type="number" min="6" max="20" value="12" disabled />
+          </label>
+          <label class="field">
+            <span>Timer (min) (L3)</span>
+            <input id="timerMinutes" type="number" min="5" max="30" value="15" disabled />
+          </label>
+        </div>
+
+        <div class="toggle-row">
+          <div>
+            <div class="label">Lock role panels (Team mode)</div>
+            <div class="hint">Only assigned role can edit levers. Host can edit all.</div>
+          </div>
+          <label class="switch">
+            <input id="lockRoles" type="checkbox" checked disabled />
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="card-title">Scenario Brief</div>
+        <div class="brief" id="scenarioBrief">Select a scenario to see details.</div>
+        <div class="chip-row" id="chipRow"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Leaderboard</div>
+        <div class="leaderboard" id="leaderboard"></div>
+      </div>
+
+      <div class="card small">
+        <div class="card-title">KPI Targets (Training)</div>
+        <ul class="bullets">
+          <li><b>OTIF</b> &gt; 95%</li>
+          <li><b>DIO</b> under scenario cap</li>
+          <li><b>Bullwhip</b> close to 1 (lower is better)</li>
+        </ul>
+        <div class="hint">In Level 3, cost dashboard is visible (expedite, premium freight, line stop).</div>
+      </div>
+    </aside>
+
+    <section class="content">
+      <div class="top-grid">
+        <div class="kpi-card">
+          <div class="kpi-title">OTIF</div>
+          <div class="kpi-value" id="kpiOtif">—</div>
+          <div class="kpi-sub">Avg over horizon</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-title">DIO (Total Inv: FG + RM)</div>
+          <div class="kpi-value" id="kpiDio">—</div>
+          <div class="kpi-sub">Avg days</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-title">Bullwhip</div>
+          <div class="kpi-value" id="kpiBw">—</div>
+          <div class="kpi-sub">Rolling variance ratio</div>
+        </div>
+        <div class="kpi-card" id="costCard">
+          <div class="kpi-title">Cost (L3)</div>
+          <div class="kpi-value" id="kpiCost">—</div>
+          <div class="kpi-sub">Expedite + Premium + Line stop</div>
+        </div>
+      </div>
+
+      <div class="panel-grid">
+        <div class="panel" id="panelLevers">
+          <div class="panel-head">
+            <div>
+              <div class="panel-title">Functional Levers (Inputs)</div>
+              <div class="panel-sub">Customer → Planning → MDM → Procurement → Logistics → Factory</div>
+            </div>
+            <div class="panel-actions">
+              <button class="btn ghost" id="btnDefaults" disabled>Load Recommended Defaults</button>
+              <button class="btn ghost" id="btnBaseline" disabled>Run Baseline</button>
+            </div>
+          </div>
+
+          <div class="lever-wrap" id="leverWrap">
+            <!-- Role cards injected by JS -->
+          </div>
+
+          <div class="note subtle" id="myInstructions">
+            <b>Instructions:</b> Join a room. In Team mode, update only your role levers and click <b>Commit Role Inputs</b>. Host runs the round.
+          </div>
+        </div>
+
+        <div class="panel" id="panelCharts">
+          <div class="panel-head">
+            <div>
+              <div class="panel-title">Trends</div>
+              <div class="panel-sub">Demand vs Shipments • Inventory • Orders & Receipts</div>
+            </div>
+            <div class="panel-actions">
+              <button class="btn ghost" id="btnExport" disabled>Export CSV</button>
+            </div>
+          </div>
+
+          <div class="charts">
+            <div class="chart-card">
+              <div class="chart-title">Demand vs Shipments</div>
+              <canvas id="chart1" width="800" height="260"></canvas>
+            </div>
+            <div class="chart-card">
+              <div class="chart-title">Inventory (FG & RM)</div>
+              <canvas id="chart2" width="800" height="260"></canvas>
+            </div>
+            <div class="chart-card">
+              <div class="chart-title">Orders vs Receipts (RM)</div>
+              <canvas id="chart3" width="800" height="260"></canvas>
+            </div>
+          </div>
+
+          <div class="note" id="expertNote">
+            <b>Expert Note:</b> This simulator teaches <i>system behavior</i>. The best teams stabilize decisions using policy-based planning—avoid fixing everything with expedite.
+          </div>
+        </div>
+      </div>
+
+      <div class="footer">
+        <div class="hint">Host tip: Assign roles, choose scenario & level, then press <b>Start Session</b>. Run round after all roles commit their inputs.</div>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
